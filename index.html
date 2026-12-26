@@ -1,0 +1,121 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestor">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><title>Gestor</title>
+<style>
+:root{--a:#111;--on:#fff;--bg:#f3f4f5;--c:#fff;--t:#141414;--m:#6b6f76;--l:#e2e3e6}
+[data-dark]{--bg:#000;--c:#17181a;--t:#f2f2f2;--m:#9a9ea6;--l:#2b2d31}
+*{box-sizing:border-box;margin:0}body{font:16px -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t);padding:env(safe-area-inset-top) 0 96px}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:26px;display:flex;gap:10px;align-items:center;margin-bottom:16px}h1 img{width:34px;border-radius:8px}h2{font-size:17px;margin:20px 0 8px}
+.hero{background:var(--a);color:var(--on);border-radius:18px;padding:22px}.hero b{display:block;font-size:36px}
+.card{background:var(--c);border-radius:14px;padding:4px 14px}.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--l);cursor:pointer}.row:last-child{border:0}small{color:var(--m);display:block}
+input,select,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--l);background:var(--c);color:var(--t);margin-bottom:8px}
+button{background:var(--a);color:var(--on);border:0;font-weight:600}button.s{background:var(--c);color:var(--t);border:1px solid var(--l)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:1px solid var(--l);padding:4px 4px env(safe-area-inset-bottom)}nav button{background:none;color:var(--m);font-size:12px;padding:12px 0;margin:0}nav button.on{color:var(--t);box-shadow:inset 0 3px var(--a)}
+.pal{display:flex;gap:10px;margin-bottom:12px}.pal button{width:44px;height:44px;border:2px solid var(--l);border-radius:50%}
+dialog{width:min(92vw,420px);border:0;border-radius:16px;padding:18px;background:var(--bg);color:var(--t);margin:auto}
+</style></head><body><main id="v"></main><nav id="n"></nav><dialog id="d"></dialog><script>
+const K='gestor1',$=s=>document.querySelector(s);
+let D={cfg:{nombre:'Mi empresa',pal:'#111111',dark:false,moneda:'ARS'},mov:[],cli:[],prod:[],tar:[]};
+try{D=Object.assign(D,JSON.parse(localStorage.getItem(K))||{})}catch(e){}
+let tab='Inicio',q='';
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('No se pudo guardar. Exportá un respaldo.')}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const $$=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:D.cfg.moneda}).format(n||0);
+const hoy=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const cn=id=>(D.cli.find(c=>c.id==id)||{}).nombre||'';
+const F={
+mov:[['tipo','Tipo',['Ingreso','Gasto']],['monto','Monto','number'],['detalle','Detalle'],['cliente','Cliente','cli'],['estado','Estado',['Pagado','Pendiente']],['fecha','Fecha','date']],
+cli:[['nombre','Nombre'],['tel','WhatsApp (con código de país)','tel'],['email','Email','email'],['nota','Notas']],
+prod:[['nombre','Producto o servicio'],['precio','Precio','number'],['stock','Stock','number'],['min','Stock mínimo','number']],
+tar:[['nombre','Tarea'],['fecha','Vence','date'],['estado','Estado',['Pendiente','Hecha']]]};
+function edit(k,id){const o=D[k].find(x=>x.id==id)||{fecha:hoy()},d=$('#d');
+d.innerHTML='<form method="dialog">'+F[k].map(([n,l,t])=>{const v=o[n]??'';
+if(Array.isArray(t)||t=='cli'){const op=t=='cli'?[['','Sin cliente'],...D.cli.map(c=>[c.id,c.nombre])]:t.map(x=>[x,x]);return `<small>${l}</small><select name="${n}">${op.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${esc(b)}</option>`).join('')}</select>`}
+return `<small>${l}</small><input name="${n}" type="${t||'text'}" step="any" value="${esc(v)}" ${n=='nombre'||n=='monto'?'required':''}>`}).join('')+
+`<button>Guardar</button>${id?'<button type="button" class="s" id="del">Eliminar</button>':''}<button type="button" class="s" id="x">Cancelar</button></form>`;
+d.querySelector('form').onsubmit=e=>{const n=Object.fromEntries(new FormData(e.target));if(id)Object.assign(o,n);else D[k].push({...n,id:Date.now()+''});save();setTimeout(render)};
+$('#x').onclick=()=>d.close();if(id)$('#del').onclick=()=>{if(confirm('¿Eliminar?')){D[k]=D[k].filter(x=>x.id!=id);save();d.close();render()}};d.showModal()}
+const row=(k,o,a,b,r)=>`<div class="row" onclick="edit('${k}','${o.id}')"><div>${esc(a)}<small>${esc(b)}</small></div><div>${r}</div></div>`;
+const movRow=m=>row('mov',m,m.detalle||m.tipo,[m.fecha,cn(m.cliente),m.estado].filter(Boolean).join(', '),(m.tipo=='Gasto'?'−':'+')+$$(+m.monto));
+const card=a=>`<div class="card">${a.join('')||'<div class="row"><small>Todavía no hay nada cargado.</small></div>'}</div>`;
+const sum=(t,mes,e='Pagado')=>D.mov.filter(m=>m.tipo==t&&m.estado==e&&m.fecha.startsWith(mes)).reduce((s,m)=>s+ +m.monto,0);
+const add=(k,t)=>`<button onclick="edit('${k}')">${t}</button>`;
+const match=o=>JSON.stringify(o).toLowerCase().includes(q.toLowerCase());
+function list(){const byDate=(a,b)=>(b.fecha||'').localeCompare(a.fecha||'');
+if(tab=='Caja')return card(D.mov.filter(m=>match([m,cn(m.cliente)])).sort(byDate).map(movRow));
+if(tab=='Clientes')return card(D.cli.filter(match).map(c=>{const debe=D.mov.filter(m=>m.cliente==c.id&&m.tipo=='Ingreso'&&m.estado=='Pendiente').reduce((s,m)=>s+ +m.monto,0),t=(c.tel||'').replace(/\D/g,'');
+return row('cli',c,c.nombre,debe?'Debe '+$$(debe):c.tel||c.email,t?`<a href="https://wa.me/${t}" onclick="event.stopPropagation()" style="color:var(--t)">WhatsApp</a>`:'')}));
+if(tab=='Stock')return card(D.prod.filter(match).map(p=>row('prod',p,p.nombre,'Stock: '+(p.stock||0)+(+p.stock<=+p.min?', reponer':''),$$(+p.precio))));
+return card([...D.tar].filter(match).sort(byDate).map(t=>row('tar',t,t.nombre,t.fecha,esc(t.estado))))}
+function render(){const c=D.cfg,r=document.documentElement;r.style.setProperty('--a',c.pal);r.toggleAttribute('data-dark',c.dark);
+r.style.setProperty('--on','#fff');if(c.dark&&c.pal=='#111111'){r.style.setProperty('--a','#f2f2f2');r.style.setProperty('--on','#000')}
+$('#n').innerHTML=['Inicio','Caja','Clientes','Stock','Tareas','Ajustes'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';q='';render()">${t}</button>`).join('');
+let h=`<h1><img src="icon-180.png" alt="">${esc(tab=='Inicio'?c.nombre:tab)}</h1>`,m=hoy().slice(0,7);
+if(tab=='Inicio'){const i=sum('Ingreso',m),g=sum('Gasto',m);h+=`<div class="hero">Balance del mes<b>${$$(i-g)}</b>Ingresos ${$$(i)}<br>Gastos ${$$(g)}<br>Por cobrar (total) ${$$(sum('Ingreso','','Pendiente'))}</div><h2>Ingresos de los últimos meses</h2>`;
+const ms=[5,4,3,2,1,0].map(n=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return[k,sum('Ingreso',k)]}),max=Math.max(1,...ms.map(x=>x[1]));
+h+=card(ms.map(([k,v])=>`<div class="row" style="display:block"><small>${k.slice(5)}/${k.slice(0,4)}: ${$$(v)}</small><div style="height:8px;background:var(--a);width:${v/max*100}%"></div></div>`))+'<h2>Últimos movimientos</h2>'+card([...D.mov].reverse().slice(0,5).map(movRow))+'<br>'+add('mov','Cargar movimiento')}
+else if(tab=='Ajustes'){h+=`<small>Nombre de la empresa</small><input value="${esc(c.nombre)}" onchange="D.cfg.nombre=this.value;save();render()"><h2>Color</h2><div class="pal">${[['#111111','Negro'],['#1d4ed8','Azul'],['#047857','Verde'],['#c2410c','Naranja'],['#7e22ce','Violeta']].map(([p,n])=>`<button aria-label="${n}" style="background:${p}" onclick="D.cfg.pal='${p}';save();render()"></button>`).join('')}</div>
+<button class="s" onclick="D.cfg.dark=!D.cfg.dark;save();render()">Modo ${c.dark?'claro':'oscuro'}</button><small>Moneda</small><select onchange="D.cfg.moneda=this.value;save();render()">${['ARS','USD','EUR'].map(x=>`<option ${x==c.moneda?'selected':''}>${x}</option>`).join('')}</select>
+<h2>Datos</h2><button onclick="exportar()">Exportar respaldo</button><small>Importar respaldo</small><input type="file" accept=".json" onchange="importar(this.files[0])">`}
+else{const k={Caja:'mov',Clientes:'cli',Stock:'prod',Tareas:'tar'}[tab];h+=add(k,'Agregar')+`<input placeholder="Buscar" value="${esc(q)}" oninput="q=this.value;$('#l').innerHTML=list()"><div id="l">${list()}</div>`}
+$('#v').innerHTML=h}
+async function exportar(){const f=new File([JSON.stringify(D)],'respaldo-'+hoy()+'.json',{type:'application/json'});
+if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+async function importar(f){try{const j=JSON.parse(await f.text());if(!['mov','cli','prod','tar'].every(k=>Array.isArray(j[k]))||!j.cfg)throw 0;if(confirm('¿Reemplazar los datos actuales?')){D=j;save();render()}}catch(e){alert('Ese archivo no es un respaldo válido.')}}
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script><script>
+F.pre=[['cliente','Cliente','cli'],['detalle','Detalle'],['monto','Monto','number'],['fecha','Fecha','date']];
+F.prov=[['nombre','Proveedor'],['tel','Teléfono','tel'],['nota','Qué le comprás']];
+F.mov.splice(3,0,['categoria','Categoría',['General','Mercadería','Sueldos','Alquiler','Servicios','Impuestos','Otros']]);
+const fix=()=>{D.pre=D.pre||[];D.prov=D.prov||[]};
+const base=render,baseList=list,logo=()=>D.cfg.logo||'icon-180.png';
+const NEW={Presupuestos:'pre',Proveedores:'prov'};
+list=()=>{if(tab=='Presupuestos')return card(D.pre.filter(p=>match([p,cn(p.cliente)])).map(p=>row('pre',p,p.detalle||'Presupuesto',cn(p.cliente),$$(+p.monto))+`<button class="s" onclick="enviar('${p.id}')">Enviar</button><button class="s" onclick="cobrar('${p.id}')">Pasar a ventas</button>`));
+if(tab=='Proveedores')return card(D.prov.filter(match).map(p=>row('prov',p,p.nombre,[p.tel,p.nota].filter(Boolean).join(', '),'')));return baseList()};
+function enviar(id){const p=D.pre.find(x=>x.id==id),text=`${D.cfg.nombre}\nPresupuesto para ${cn(p.cliente)||'cliente'}\n${p.detalle||''}\nTotal: ${$$(+p.monto)}`;
+if(navigator.share)navigator.share({text}).catch(()=>{});else location.href='https://wa.me/?text='+encodeURIComponent(text)}
+function cobrar(id){const p=D.pre.find(x=>x.id==id);if(!confirm('¿Registrar como venta pendiente de cobro?'))return;D.mov.push({...p,id:Date.now()+'',tipo:'Ingreso',estado:'Pendiente',fecha:hoy()});D.pre=D.pre.filter(x=>x!==p);save();render()}
+function vender(){const p=D.prod.find(x=>x.id==$('#vp').value),n=+$('#vn').value;if(!p||!(n>0))return alert('Elegí producto y cantidad.');
+const st=p.stock!==''&&p.stock!=null;if(st&&n>+p.stock)return alert('No hay stock suficiente.');if(st)p.stock=+p.stock-n;
+D.mov.push({id:Date.now()+'',tipo:'Ingreso',estado:$('#ve').value,categoria:'General',detalle:n+' x '+p.nombre,monto:n*p.precio,cliente:$('#vc').value,fecha:hoy()});save();alert('Venta registrada: '+$$(n*p.precio));render()}
+exportar=async()=>{const f=new File([JSON.stringify(D)],'respaldo-'+hoy()+'.json',{type:'application/json'});if(await dar(f)){D.cfg.resp=Date.now();save();render()}};
+async function dar(f){if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).then(()=>true,()=>false);const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();return true}
+function csv(){const c=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const t=[['Fecha','Tipo','Categoría','Detalle','Cliente','Estado','Monto'],...D.mov.map(m=>[m.fecha,m.tipo,m.categoria,m.detalle,cn(m.cliente),m.estado,String(m.monto).replace('.',',')])].map(r=>r.map(c).join(';')).join('\n');
+dar(new File(['\ufeff'+t],'movimientos.csv',{type:'text/csv'}))}
+function subirLogo(f){const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=180;const s=Math.min(180/i.width,180/i.height),w=i.width*s,h=i.height*s;c.getContext('2d').drawImage(i,(180-w)/2,(180-h)/2,w,h);D.cfg.logo=c.toDataURL();save();render()};i.src=URL.createObjectURL(f)}
+const go=t=>`<button class="s" onclick="tab='${t}';q='';render()">${t}</button>`;
+const opt=(a,v)=>a.map(x=>`<option value="${x.id}">${esc(x[v])}</option>`).join('');
+render=()=>{fix();const t=tab,own=NEW[t]||['Más','Vender','Reportes'].includes(t);if(own)tab='Ajustes';base();tab=t;
+$('#n').innerHTML=['Inicio','Caja','Vender','Clientes','Stock','Más'].map(x=>`<button class="${x==t?'on':''}" onclick="tab='${x}';q='';render()">${x}</button>`).join('');
+const v=$('#v'),h=`<h1><img src="${esc(logo())}" alt="">${t}</h1>`;
+if(t=='Más')v.innerHTML=h+['Presupuestos','Proveedores','Tareas','Reportes','Ajustes'].map(go).join('');
+else if(NEW[t])v.innerHTML=h+add(NEW[t],'Agregar')+`<input placeholder="Buscar" oninput="q=this.value;$('#l').innerHTML=list()"><div id="l">${list()}</div>`;
+else if(t=='Vender')v.innerHTML=h+(D.prod.length?`<small>Producto</small><select id="vp">${opt(D.prod,'nombre')}</select><small>Cantidad</small><input id="vn" type="number" value="1"><small>Cliente</small><select id="vc"><option value="">Sin cliente</option>${opt(D.cli,'nombre')}</select><select id="ve"><option>Pagado</option><option>Pendiente</option></select><button onclick="vender()">Registrar venta</button>`:'<p>Primero cargá un producto en Stock.</p><br>'+add('prod','Agregar producto'));
+else if(t=='Reportes'){const m=hoy().slice(0,7),g={};D.mov.filter(x=>x.tipo=='Gasto'&&x.estado=='Pagado'&&x.fecha.startsWith(m)).forEach(x=>{const k=x.categoria||'General';g[k]=(g[k]||0)+ +x.monto});
+v.innerHTML=h+'<h2>Gastos pagados este mes</h2>'+card(Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="row"><div>${esc(k)}</div><div>${$$(n)}</div></div>`))+'<br><button onclick="csv()">Exportar movimientos a Excel (CSV)</button>'}
+else if(t=='Inicio'){const meta=+D.cfg.meta,i=sum('Ingreso',hoy().slice(0,7)),viejo=D.mov.length&&Date.now()-(D.cfg.resp||0)>6048e5;
+v.querySelector('img').src=logo();v.querySelector('.hero').insertAdjacentHTML('afterend',(meta>0?`<h2>Meta del mes: ${Math.round(i/meta*100)}%</h2><progress max="${meta}" value="${i}" style="width:100%"></progress>`:'')+(viejo?'<h2>Hace más de una semana que no respaldás</h2><button onclick="exportar()">Exportar respaldo</button>':''))}
+else{v.querySelector('img').src=logo();if(t=='Ajustes'||t=='Tareas')v.insertAdjacentHTML('beforeend',go('Más'));
+if(t=='Ajustes')v.insertAdjacentHTML('beforeend',`<h2>Tu empresa</h2><small>Meta de ingresos del mes</small><input type="number" value="${esc(D.cfg.meta||'')}" onchange="D.cfg.meta=this.value;save()"><small>Logo</small><input type="file" accept="image/*" onchange="subirLogo(this.files[0])">`)}};
+render();
+</script><script>
+const prev=render,link=document.querySelector('link[rel="apple-touch-icon"]');
+render=()=>{prev();if(link)link.href=D.cfg.logo||'icon-180.png';
+const c=D.cfg.pal,n=parseInt(c.slice(1),16),claro=((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>150,r=document.documentElement;
+if(!(D.cfg.dark&&c=='#111111'))r.style.setProperty('--on',claro?'#000':'#fff');
+if(tab=='Ajustes')document.querySelector('.pal').insertAdjacentHTML('afterend',`<small>Otro color</small><input type="color" value="${esc(c)}" style="height:48px;padding:4px" onchange="D.cfg.pal=this.value;save();render()">`)};
+subirLogo=f=>{if(!f)return;const i=new Image();i.onerror=()=>alert('No se pudo leer esa imagen.');i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),s=Math.min(180/i.width,180/i.height),w=i.width*s,h=i.height*s;x.fillStyle='#fff';x.fillRect(0,0,180,180);x.drawImage(i,(180-w)/2,(180-h)/2,w,h);D.cfg.logo=c.toDataURL('image/png');save();render()};i.src=URL.createObjectURL(f)};
+render();
+</script><script>
+// El iPhone (iOS 17.2+) copia las cookies de Safari a la app al agregarla; el almacenamiento común no.
+const antes=render,put=(n,v,s)=>document.cookie=`${n}=${v};max-age=${s};SameSite=Lax;Secure`;
+const get=n=>((document.cookie||'').match(new RegExp('(?:^|; )'+n+'=([^;]*)'))||[])[1]||'';
+if(navigator.standalone){try{const t=get('g0')+get('g1');if(t&&!D.cfg.logo){Object.assign(D.cfg,JSON.parse(decodeURIComponent(t)));save()}}catch(e){}put('g0','',0);put('g1','',0)}
+function mini(){const src=D.cfg.logo,i=new Image();i.onload=()=>{let u;for(const [t,q] of [[128,.8],[96,.7],[72,.6],[48,.5]]){const c=document.createElement('canvas');c.width=c.height=t;c.getContext('2d').drawImage(i,0,0,t,t);u=c.toDataURL('image/jpeg',q);if(u.length<5000)break}D.cfg.mini={de:src.slice(-40),u};save();pasar()};i.src=src}
+function pasar(){const c=D.cfg;if(navigator.standalone||!c.logo||!c.mini)return;const t=encodeURIComponent(JSON.stringify({nombre:c.nombre,pal:c.pal,dark:c.dark,moneda:c.moneda,logo:c.mini.u}));put('g0',t.slice(0,3500),86400);put('g1',t.slice(3500,7000),86400)}
+render=()=>{antes();const c=D.cfg;if(c.logo){if(!c.mini||c.mini.de!=c.logo.slice(-40))mini();else pasar()}};
+render();
+</script></body></html>
