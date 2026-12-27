@@ -52,9 +52,9 @@ function render(){const c=D.cfg,r=document.documentElement;r.style.setProperty('
 r.style.setProperty('--on','#fff');if(c.dark&&c.pal=='#111111'){r.style.setProperty('--a','#f2f2f2');r.style.setProperty('--on','#000')}
 $('#n').innerHTML=['Inicio','Caja','Clientes','Stock','Tareas','Ajustes'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';q='';render()">${t}</button>`).join('');
 let h=`<h1><img src="icon-180.png" alt="">${esc(tab=='Inicio'?c.nombre:tab)}</h1>`,m=hoy().slice(0,7);
-if(tab=='Inicio'){const i=sum('Ingreso',m),g=sum('Gasto',m);h+=`<div class="hero">Balance del mes<b>${$$(i-g)}</b>Ingresos ${$$(i)}<br>Gastos ${$$(g)}<br>Por cobrar (total) ${$$(sum('Ingreso','','Pendiente'))}</div><h2>Ingresos de los últimos meses</h2>`;
+if(tab=='Inicio'){const i=sum('Ingreso',m),g=sum('Gasto',m);h+=`<div class="hero">Balance del mes<b>${$$(i-g)}</b>Ingresos ${$$(i)}<br>Gastos ${$$(g)}<br>Por cobrar (total) ${$$(sum('Ingreso','','Pendiente'))}</div>`;
 const ms=[5,4,3,2,1,0].map(n=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return[k,sum('Ingreso',k)]}),max=Math.max(1,...ms.map(x=>x[1]));
-h+=card(ms.map(([k,v])=>`<div class="row" style="display:block"><small>${k.slice(5)}/${k.slice(0,4)}: ${$$(v)}</small><div style="height:8px;background:var(--a);width:${v/max*100}%"></div></div>`))+'<h2>Últimos movimientos</h2>'+card([...D.mov].reverse().slice(0,5).map(movRow))+'<br>'+add('mov','Cargar movimiento')}
+h+=(ms.some(x=>x[1])?'<h2>Ingresos de los últimos meses</h2>'+card(ms.filter(x=>x[1]).map(([k,v])=>`<div class="row" style="display:block"><small>${k.slice(5)}/${k.slice(0,4)}: ${$$(v)}</small><div style="height:8px;background:var(--a);width:${v/max*100}%"></div></div>`)):'')+'<h2>Últimos movimientos</h2>'+card([...D.mov].reverse().slice(0,5).map(movRow))+'<br>'+add('mov','Cargar movimiento')}
 else if(tab=='Ajustes'){h+=`<small>Nombre de la empresa</small><input value="${esc(c.nombre)}" onchange="D.cfg.nombre=this.value;save();render()"><h2>Color</h2><div class="pal">${[['#111111','Negro'],['#1d4ed8','Azul'],['#047857','Verde'],['#c2410c','Naranja'],['#7e22ce','Violeta']].map(([p,n])=>`<button aria-label="${n}" style="background:${p}" onclick="D.cfg.pal='${p}';save();render()"></button>`).join('')}</div>
 <button class="s" onclick="D.cfg.dark=!D.cfg.dark;save();render()">Modo ${c.dark?'claro':'oscuro'}</button><small>Moneda</small><select onchange="D.cfg.moneda=this.value;save();render()">${['ARS','USD','EUR'].map(x=>`<option ${x==c.moneda?'selected':''}>${x}</option>`).join('')}</select>
 <h2>Datos</h2><button onclick="exportar()">Exportar respaldo</button><small>Importar respaldo</small><input type="file" accept=".json" onchange="importar(this.files[0])">`}
@@ -63,7 +63,7 @@ $('#v').innerHTML=h}
 async function exportar(){const f=new File([JSON.stringify(D)],'respaldo-'+hoy()+'.json',{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
 const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
-async function importar(f){try{const j=JSON.parse(await f.text());if(!['mov','cli','prod','tar'].every(k=>Array.isArray(j[k]))||!j.cfg)throw 0;if(confirm('¿Reemplazar los datos actuales?')){D=j;save();render()}}catch(e){alert('Ese archivo no es un respaldo válido.')}}
+async function importar(f){try{const j=JSON.parse(await f.text());if(!['mov','cli','prod','tar'].every(k=>Array.isArray(j[k]))||!j.cfg)throw 0;if(confirm('¿Reemplazar los datos actuales?')){j.cfg.face=D.cfg.face;j.cfg.pin=D.cfg.pin;D=j;save();render()}}catch(e){alert('Ese archivo no es un respaldo válido.')}}
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script><script>
 F.pre=[['cliente','Cliente','cli'],['detalle','Detalle'],['monto','Monto','number'],['fecha','Fecha','date']];
@@ -115,7 +115,154 @@ const antes=render,put=(n,v,s)=>document.cookie=`${n}=${v};max-age=${s};SameSite
 const get=n=>((document.cookie||'').match(new RegExp('(?:^|; )'+n+'=([^;]*)'))||[])[1]||'';
 if(navigator.standalone){try{const t=get('g0')+get('g1');if(t&&!D.cfg.logo){Object.assign(D.cfg,JSON.parse(decodeURIComponent(t)));save()}}catch(e){}put('g0','',0);put('g1','',0)}
 function mini(){const src=D.cfg.logo,i=new Image();i.onload=()=>{let u;for(const [t,q] of [[128,.8],[96,.7],[72,.6],[48,.5]]){const c=document.createElement('canvas');c.width=c.height=t;c.getContext('2d').drawImage(i,0,0,t,t);u=c.toDataURL('image/jpeg',q);if(u.length<5000)break}D.cfg.mini={de:src.slice(-40),u};save();pasar()};i.src=src}
-function pasar(){const c=D.cfg;if(navigator.standalone||!c.logo||!c.mini)return;const t=encodeURIComponent(JSON.stringify({nombre:c.nombre,pal:c.pal,dark:c.dark,moneda:c.moneda,logo:c.mini.u}));put('g0',t.slice(0,3500),86400);put('g1',t.slice(3500,7000),86400)}
+function pasar(){const c=D.cfg;if(navigator.standalone||!c.logo||!c.mini)return;const t=encodeURIComponent(JSON.stringify({nombre:c.nombre,pal:c.pal,dark:c.dark,moneda:c.moneda,fondo:c.fondo,tarj:c.tarj,texto:c.texto,logo:c.mini.u}));put('g0',t.slice(0,3500),86400);put('g1',t.slice(3500,7000),86400)}
 render=()=>{antes();const c=D.cfg;if(c.logo){if(!c.mini||c.mini.de!=c.logo.slice(-40))mini();else pasar()}};
 render();
-</script></body></html>
+</script><style id="pro">
+:root{--bg:#f2f3f6;--t:#10141c;--m:#667085;--l:#e4e7ec}
+body{line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{padding:20px 16px}
+h1{font-size:24px;letter-spacing:-.02em;margin-bottom:20px}h1 img{width:42px;height:42px;border-radius:12px;border:1px solid var(--l)}
+h2{font-size:15px;color:var(--m);font-weight:600;margin:26px 0 10px}
+.card{border:1px solid var(--l);border-radius:16px;padding:2px 16px}.row{padding:14px 0;align-items:center}.row>div:first-child{font-weight:500}.row>div:last-child:not(:first-child){font-weight:600;white-space:nowrap}small{font-weight:400;font-size:13px}
+input,select,button{border-radius:12px;padding:13px 14px}input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+button:active{opacity:.7}button.s{font-weight:500}
+.hero{border-radius:20px;padding:22px}.hero b{font-size:38px;letter-spacing:-.03em;margin:4px 0 16px}
+.tri{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-top:14px}.tri div{font-size:13px}.tri strong{display:block;font-size:17px}
+.quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}.quick button{font-size:14px;padding:12px 4px;margin:0}
+nav button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;padding:10px 0 8px}nav button.on{box-shadow:none;color:var(--t);font-weight:700}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.firma{text-align:center;color:var(--m);font-size:13px;margin-top:32px}
+</style>
+<script>
+const viejo=render,IC={Inicio:'M3 11 12 4l9 7M5 10v10h14V10',Caja:'M3 7h18v12H3zM3 11h18M7 15h4',Vender:'M12 5v14M5 12h14',Clientes:'M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c1-8 15-8 16 0',Stock:'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9','Más':'M5 12h.01M12 12h.01M19 12h.01'};
+render=()=>{viejo();document.querySelectorAll('#n button').forEach(b=>{const t=b.textContent;if(IC[t])b.innerHTML=`<svg viewBox="0 0 24 24"><path d="${IC[t]}"/></svg>${t}`});
+if(tab=='Inicio'){const m=hoy().slice(0,7),i=sum('Ingreso',m),g=sum('Gasto',m),h=document.querySelector('.hero');
+h.innerHTML=`Balance del mes<b>${$$(i-g)}</b><div class="tri"><div>Ingresos<strong>${$$(i)}</strong></div><div>Gastos<strong>${$$(g)}</strong></div><div>Por cobrar (total)<strong>${$$(sum('Ingreso','','Pendiente'))}</strong></div></div>`;
+h.insertAdjacentHTML('afterend',`<div class="quick"><button class="s" onclick="tab='Vender';render()">Vender</button><button class="s" onclick="edit('mov')">Movimiento</button><button class="s" onclick="edit('cli')">Cliente</button></div>`)}
+if(tab=='Ajustes')document.querySelector('#v').insertAdjacentHTML('beforeend','<p class="firma">Creado por Dylan Naim Caciabue<br>© 2026. Todos los derechos reservados.</p>')};
+render();
+</script>
+<script id="emp">
+F.emp=[['nombre','Nombre'],['puesto','Puesto'],['sueldo','Sueldo mensual','number'],['tel','WhatsApp (con código de país)','tel'],['ingreso','Fecha de ingreso','date']];
+NEW.Empleados='emp';D.emp=D.emp||[];
+const lista0=list,render0=render;
+const delMes=id=>D.mov.filter(m=>m.emp==id&&m.estado=='Pagado'&&m.fecha.startsWith(hoy().slice(0,7))&&['Sueldo','Adelanto'].includes(m.concepto)).reduce((s,m)=>s+ +m.monto,0);
+list=()=>{if(tab!='Empleados')return lista0();D.emp=D.emp||[];
+return card(D.emp.filter(match).map(e=>{const p=delMes(e.id),f=Math.max(0,(+e.sueldo||0)-p);return row('emp',e,e.nombre,[e.puesto,'Pagado este mes '+$$(p)].filter(Boolean).join(', '),+e.sueldo?(f?'Falta '+$$(f):'Al día'):'')+`<button class="s" onclick="pagar('${e.id}')">Registrar pago a ${esc(e.nombre)}</button>`}))
++'<h2>Historial de pagos</h2>'+card(D.mov.filter(m=>m.emp&&match(m)).sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(m=>movRow(m)+`<button class="s" onclick="recibo('${m.id}')">Enviar comprobante</button>`))};
+function pagar(id){const e=D.emp.find(x=>x.id==id),d=$('#d'),falta=Math.max(0,(+e.sueldo||0)-delMes(id));
+d.innerHTML=`<form method="dialog"><h2>Pago a ${esc(e.nombre)}</h2><small>Concepto</small><select name="concepto"><option>Sueldo</option><option>Adelanto</option><option>Aguinaldo</option><option>Bono</option><option>Horas extra</option></select><small>Monto</small><input name="monto" type="number" step="any" min="0.01" value="${falta||''}" required><small>Estado</small><select name="estado"><option>Pagado</option><option>Pendiente</option></select><small>Fecha</small><input name="fecha" type="date" value="${hoy()}" required><button>Guardar pago</button><button type="button" class="s" id="x">Cancelar</button></form>`;
+d.querySelector('form').onsubmit=ev=>{const n=Object.fromEntries(new FormData(ev.target));D.mov.push({...n,id:Date.now()+'',tipo:'Gasto',categoria:'Sueldos',detalle:n.concepto+' de '+e.nombre,emp:id});save();setTimeout(render)};
+$('#x').onclick=()=>d.close();d.showModal()}
+function recibo(id){const m=D.mov.find(x=>x.id==id),text=`${D.cfg.nombre}\nComprobante interno de pago (no es un recibo de sueldo legal)\n${m.detalle}\nFecha: ${m.fecha}\nMonto: ${$$(+m.monto)}\nEstado: ${m.estado}`;
+if(navigator.share)navigator.share({text}).catch(()=>{});else location.href='https://wa.me/?text='+encodeURIComponent(text)}
+render=()=>{D.emp=D.emp||[];render0();if(tab=='Más')document.querySelector('#v h1').insertAdjacentHTML('afterend','<button class="s" onclick="tab=\'Empleados\';q=\'\';render()">Empleados y pagos</button>');
+if(tab=='Empleados')document.querySelector('#v').insertAdjacentHTML('beforeend',go('Más'))};
+render();
+</script>
+<script id="tuto">
+const PASOS=[['Bienvenido','En un minuto vas a saber usar la app. Tus datos quedan guardados en este dispositivo.'],
+['Tu empresa','En Más → Ajustes poné el nombre, el logo, el color y la moneda. Hacelo antes de agregar la app al inicio (Compartir → Agregar a inicio en Safari).'],
+['Ventas y gastos','Cargá tus productos en Stock y usá Vender. Los gastos y otros ingresos se cargan en Caja.'],
+['Clientes y empleados','En Clientes ves quién te debe. En Más → Empleados y pagos registrás sueldos y adelantos.'],
+['Cuidá tus datos','Exportá un respaldo seguido desde Ajustes. Si borrás la app sin respaldo, podés perder todo.']];
+const t=document.createElement('dialog');document.body.appendChild(t);
+function tutorial(i=0){const[a,b]=PASOS[i],fin=i==PASOS.length-1;
+t.innerHTML=`<small>Paso ${i+1} de ${PASOS.length}</small><h2>${a}</h2><p style="margin-bottom:18px">${b}</p><button id="sig">${fin?'Empezar':'Siguiente'}</button>${i?'<button class="s" id="ant">Atrás</button>':''}${fin?'':'<button class="s" id="sal">Saltar tutorial</button>'}`;
+const q=s=>t.querySelector(s),cerrar=()=>{D.cfg.tuto=1;save();t.close()};
+q('#sig').onclick=()=>fin?cerrar():tutorial(i+1);if(i)q('#ant').onclick=()=>tutorial(i-1);if(!fin)q('#sal').onclick=cerrar;t.oncancel=()=>{D.cfg.tuto=1;save()};if(!t.open)t.showModal()}
+const r0=render;render=()=>{r0();if(tab=='Ajustes')document.querySelector('#v .firma').insertAdjacentHTML('beforebegin','<button class="s" onclick="tutorial()">Ver tutorial</button>')};
+render();
+</script>
+<script id="tour">
+const TOUR=[['Inicio','Bienvenido','Vamos a recorrer la app pantalla por pantalla. No se borra ni se carga nada solo.'],
+['Inicio','Tu resumen','Ves el balance del mes, lo que falta cobrar, tus ingresos de los últimos meses y los accesos rápidos.'],
+['Ajustes','Tu empresa','Empezá por acá: nombre, color, moneda, meta del mes y logo. Cargá el logo antes de agregar la app al inicio.'],
+['Stock','Productos','Tocá Agregar y cargá precio, stock y stock mínimo. Cuando llegue al mínimo te avisa que repongas.'],
+['Clientes','Clientes','Guardá nombre y WhatsApp. Si una venta queda pendiente, acá ves cuánto te debe cada uno.'],
+['Vender','Vender','Elegí producto, cantidad y cliente. Se registra el ingreso y se descuenta el stock.'],
+['Caja','Ingresos y gastos','Cargá alquiler, servicios y compras. Cuando te paguen algo pendiente, tocá el movimiento y cambialo a Pagado.'],
+['Presupuestos','Presupuestos','Creá uno, envialo y, si lo aceptan, pasalo a ventas.'],
+['Empleados','Empleados y pagos','Cargá cada empleado y registrá sueldos, adelantos y bonos. Lo pagado se resta del balance.'],
+['Proveedores','Proveedores','Anotá a quién le comprás, qué le comprás y su teléfono.'],
+['Tareas','Tareas','Anotá pendientes con su vencimiento y marcalos como hechos.'],
+['Reportes','Reportes','Mirá en qué se va la plata y exportá los movimientos para abrirlos en Excel.'],
+['Ajustes','Respaldo','Exportá un respaldo cada semana. Si borrás la app sin respaldo, podés perder todo. Este recorrido se repite desde acá.']];
+const g=document.createElement('div');g.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:var(--c);border:2px solid var(--a);border-radius:18px;padding:16px;box-shadow:0 8px 30px #0005;z-index:5';
+tutorial=(i=0)=>{const[p,a,b]=TOUR[i],fin=i==TOUR.length-1;tab=p;q='';render();scrollTo(0,0);document.body.style.paddingBottom='360px';document.body.appendChild(g);
+g.innerHTML=`<progress max="${TOUR.length}" value="${i+1}" style="width:100%"></progress><small>Paso ${i+1} de ${TOUR.length}</small><h2 style="margin:4px 0;color:var(--t)">${a}</h2><p style="margin-bottom:12px">${b}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="s" id="ant">${i?'Atrás':'Saltar'}</button><button id="sig">${fin?'Empezar':'Siguiente'}</button></div>${i&&!fin?'<button class="s" id="sal">Salir del recorrido</button>':''}`;
+const e=s=>g.querySelector(s),cerrar=()=>{D.cfg.tuto=1;save();g.remove();document.body.style.paddingBottom='';tab='Inicio';render()};
+e('#sig').onclick=()=>fin?cerrar():tutorial(i+1);e('#ant').onclick=()=>i?tutorial(i-1):cerrar();if(i&&!fin)e('#sal').onclick=cerrar};
+if(!D.cfg.tuto){const d=[...document.querySelectorAll('dialog')].pop();if(d&&d.open)d.close();tutorial()}
+</script>
+<style id="anim">
+body{background:radial-gradient(120% 340px at 50% 0,color-mix(in srgb,var(--a) 16%,var(--bg)),var(--bg)) no-repeat var(--bg)}
+.hero{background:linear-gradient(135deg,var(--a),color-mix(in srgb,var(--a) 62%,#475569));box-shadow:0 14px 30px -12px color-mix(in srgb,var(--a) 70%,transparent)}
+.card{box-shadow:0 6px 20px -14px #0006}
+button{transition:transform .15s,opacity .15s}button:active{transform:scale(.96)}
+.row{transition:transform .15s}.row:active{transform:scale(.98)}
+input,select{transition:border-color .2s,box-shadow .2s}input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 18%,transparent)}
+nav{background:color-mix(in srgb,var(--c) 85%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+nav svg{box-sizing:content-box;padding:3px 12px;border-radius:20px;transition:background .25s}nav button.on svg{background:color-mix(in srgb,var(--a) 18%,transparent)}
+dialog{box-shadow:0 20px 60px #0007}dialog::backdrop{background:#0008;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+dialog[open]{animation:sube .3s cubic-bezier(.2,.8,.2,1)}
+.entra>*{animation:sube .4s cubic-bezier(.2,.8,.2,1) backwards}.entra>:nth-child(2){animation-delay:.05s}.entra>:nth-child(3){animation-delay:.1s}.entra>:nth-child(n+4){animation-delay:.15s}
+.entra .row div[style*=height],.entra progress{transform-origin:left;animation:crece .7s .2s cubic-bezier(.2,.8,.2,1) backwards}
+.row div[style*=height]{border-radius:8px}
+@keyframes sube{from{opacity:0;transform:translateY(14px)}}@keyframes crece{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script id="animjs">
+const r9=render;let ultima;
+render=()=>{const v=document.querySelector('#v'),nueva=tab!==ultima;ultima=tab;if(nueva)v.classList.remove('entra');r9();if(nueva){void v.offsetWidth;v.classList.add('entra')}};
+render();
+</script>
+<script id="colores">
+const MAS=['#111111','#475569','#1d4ed8','#0ea5e9','#0d9488','#047857','#65a30d','#eab308','#c2410c','#dc2626','#be123c','#db2777','#c026d3','#7e22ce','#4f46e5','#78350f'];
+const hsl=(h,s,l)=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
+let destino='pal';const usar=c=>{D.cfg[destino]=c;save();render()};
+function selector(){const d=$('#d');let h=210,l=.45,sat=.85,c=D.cfg.pal;
+d.innerHTML=`<h2 style="margin-top:0">Elegí tu color</h2><div id="sq" style="position:relative;aspect-ratio:1;border-radius:14px;touch-action:none;background:linear-gradient(#fff,transparent 50%,#000),linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"><i id="pt" style="position:absolute;width:22px;height:22px;margin:-11px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 4px #000;left:${h/3.6}%;top:${(1-l)*100}%"></i></div><small style="margin-top:10px">Intensidad</small><input id="sa" type="range" min="0" max="100" value="85" style="padding:0"><div id="mu" style="height:44px;border-radius:12px;margin-bottom:10px;background:${c}"></div><button id="ok">Usar este color</button><button class="s" id="no">Cancelar</button>`;
+const q=s=>d.querySelector(s),ver=()=>{c=hsl(h,sat,l);q('#mu').style.background=c};
+const toca=e=>{const r=q('#sq').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));h=x*360;l=1-y;q('#pt').style.left=x*100+'%';q('#pt').style.top=y*100+'%';ver()};
+q('#sq').onpointerdown=e=>{q('#sq').setPointerCapture(e.pointerId);toca(e)};q('#sq').onpointermove=e=>{if(e.buttons)toca(e)};
+q('#sa').oninput=e=>{sat=e.target.value/100;ver()};q('#ok').onclick=()=>{d.close();usar(c)};q('#no').onclick=()=>d.close();d.showModal()}
+const r10=render;render=()=>{r10();if(tab!='Ajustes')return;
+document.querySelectorAll('#v input[type=color]').forEach(i=>{i.previousElementSibling.remove();i.remove()});
+const p=document.querySelector('#v .pal');p.style.flexWrap='wrap';
+p.innerHTML=MAS.map(c=>`<button aria-label="Color ${c}" style="background:${c};margin:0;${c==D.cfg.pal?'outline:3px solid var(--t);outline-offset:2px':''}" onclick="destino='pal';usar('${c}')"></button>`).join('')+'<button aria-label="Más colores" class="s" style="margin:0;padding:0;font-size:24px" onclick="elegir(&quot;pal&quot;)">+</button>'};
+render();
+</script>
+<style id="paleta">[data-p] :is(.card,nav,input,select,button.s){--t:var(--tc);--m:var(--mc);color:var(--tc)}</style>
+<script id="paletajs">
+const claroP=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>140};
+const letra=h=>claroP(h)?'#141414':'#f5f5f5';
+const PARTES=[['pal','Principal (botones y resumen)'],['fondo','Fondo'],['tarj','Tarjetas y menú'],['texto','Letras']];
+function elegir(k){destino=k;selector()}
+function restaurar(){delete D.cfg.fondo;delete D.cfg.tarj;delete D.cfg.texto;D.cfg.pal='#111111';save();render()}
+const r11=render;render=()=>{r11();const c=D.cfg,s=document.documentElement.style,set=(n,v)=>v?s.setProperty(n,v):s.removeProperty(n);
+const t=c.tarj||(c.fondo?(claroP(c.fondo)?'#ffffff':'#1b1c20'):''),tf=c.texto||(c.fondo?letra(c.fondo):''),tc=c.texto||(t?letra(t):'');
+document.documentElement.toggleAttribute('data-p',!!tc);set('--bg',c.fondo);set('--c',t);set('--t',tf);set('--m',tf&&`color-mix(in srgb,${tf} 70%,${c.fondo||'var(--bg)'})`);set('--tc',tc);set('--mc',tc&&`color-mix(in srgb,${tc} 68%,${t||'var(--c)'})`);set('--l',t&&`color-mix(in srgb,${tc} 16%,${t})`);
+if(tab!='Ajustes')return;const p=document.querySelector('#v .pal');
+p.insertAdjacentHTML('afterend','<h2>Tu propia paleta</h2>'+PARTES.map(([k,n])=>`<button class="s" style="display:flex;justify-content:space-between;align-items:center" onclick="elegir('${k}')">${n}<span style="width:28px;height:28px;border-radius:50%;border:1px solid var(--m);background:${c[k]||(k=='fondo'?'var(--bg)':k=='tarj'?'var(--c)':'var(--t)')}"></span></button>`).join('')+'<button class="s" onclick="restaurar()">Volver a los colores originales</button>')};
+render();
+</script>
+<style id="bloq">#lock{width:100%;height:100%;max-width:100%;max-height:100%;border-radius:0;text-align:center;align-content:center}#lock::backdrop{background:var(--bg)}</style>
+<script id="face">
+const L=document.createElement('dialog');L.id='lock';document.body.appendChild(L);L.oncancel=e=>e.preventDefault();
+const azar=n=>crypto.getRandomValues(new Uint8Array(n));
+const huella=async t=>btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gestor'+t)))));
+async function activarFace(){if(D.cfg.face){if(confirm('¿Desactivar el bloqueo con Face ID?')){delete D.cfg.face;delete D.cfg.pin;save();render()}return}
+try{const c=await navigator.credentials.create({publicKey:{challenge:azar(32),rp:{name:'Gestor'},user:{id:azar(16),name:D.cfg.nombre,displayName:D.cfg.nombre},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+const pin=prompt('Creá un PIN de respaldo (4 números o más), por si Face ID falla:')||'';if(!/^\d{4,}$/.test(pin))return alert('No se activó: el PIN necesita 4 números o más.');
+D.cfg.face=btoa(String.fromCharCode(...new Uint8Array(c.rawId)));D.cfg.pin=await huella(pin);save();render();alert('Listo. Se va a pedir al abrir la app.')}
+catch(e){alert('No se pudo activar Face ID en este dispositivo.')}}
+function bloquear(){L.innerHTML='<h2 style="color:var(--t)">App bloqueada</h2><br><button id="abrir">Desbloquear con Face ID</button><button class="s" id="conpin">Usar PIN</button>';
+L.querySelector('#abrir').onclick=async()=>{try{await navigator.credentials.get({publicKey:{challenge:azar(32),allowCredentials:[{type:'public-key',id:Uint8Array.from(atob(D.cfg.face),x=>x.charCodeAt(0))}],userVerification:'required',timeout:60000}});L.close()}catch(e){}};
+L.querySelector('#conpin').onclick=async()=>{const p=prompt('PIN de respaldo:');if(p==null)return;if(await huella(p)==D.cfg.pin)L.close();else alert('PIN incorrecto.')};
+if(!L.open)L.showModal()}
+let salida=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)salida=Date.now();else if(D.cfg.face&&salida&&Date.now()-salida>30000)bloquear()});
+const r12=render;render=()=>{r12();if(tab=='Ajustes')document.querySelector('#v .firma').insertAdjacentHTML('beforebegin',`<h2>Seguridad</h2><button class="s" onclick="activarFace()">${D.cfg.face?'Desactivar':'Activar'} Face ID al entrar</button>`)};
+render();if(D.cfg.face)bloquear();
+</script>
+</body></html>
